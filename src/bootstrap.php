@@ -3,10 +3,27 @@ require __DIR__ . '/../config/config.php';
 require __DIR__ . '/helpers.php';
 require __DIR__ . '/auth.php';
 require __DIR__ . '/ai.php';
+require __DIR__ . '/mailer.php';
+require __DIR__ . '/recuperacion.php';
 session_start();
 if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
 $pdo = new PDO('mysql:host=' . env('DB_HOST', 'localhost') . ';dbname=' . env('DB_NAME', 'atelier_nutricion') . ';charset=utf8mb4',
     env('DB_USER', 'root'), env('DB_PASS', ''), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+// Autorreparación del esquema: si la base se creó con una versión vieja de schema.sql, agrega lo que falta
+// (columna debe_cambiar_clave y tabla tokens_recuperacion). Corre una sola vez por sesión.
+function asegurar_esquema($pdo) {
+    if (!empty($_SESSION['esquema_ok'])) return;
+    try {
+        $q = $pdo->prepare("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='usuarios' AND COLUMN_NAME='debe_cambiar_clave'");
+        $q->execute();
+        if (!(int)$q->fetchColumn()) $pdo->exec('ALTER TABLE usuarios ADD COLUMN debe_cambiar_clave TINYINT(1) NOT NULL DEFAULT 0');
+        $pdo->exec('CREATE TABLE IF NOT EXISTS tokens_recuperacion(id INT AUTO_INCREMENT PRIMARY KEY, usuario_id INT NOT NULL, token_hash CHAR(64) NOT NULL, expira_en DATETIME NOT NULL, usado TINYINT(1) NOT NULL DEFAULT 0, INDEX(token_hash), FOREIGN KEY(usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE)');
+        $_SESSION['esquema_ok'] = true;
+    } catch (Throwable $e) {
+        @file_put_contents(__DIR__ . '/../storage/errores.log', date('c') . ' ESQUEMA: ' . $e->getMessage() . "\n", FILE_APPEND);
+    }
+}
+asegurar_esquema($pdo);
 function fuentes() { return '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">'; }
 function cabecera($t, $rol = null) { ?>
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -16,8 +33,8 @@ function cabecera($t, $rol = null) { ?>
 <header class="top"><span class="brand">Atelier In</span>
 <?php if ($rol): $base = BASE . ($rol === 'nutricionista' ? '/nutricionista' : '/paciente'); ?>
 <nav><?php if ($rol === 'nutricionista'): ?><a href="<?= $base ?>/dashboard.php">Pacientes</a><a href="<?= $base ?>/configuracion.php">Configuración</a>
-<?php else: ?><a href="<?= $base ?>/mi_plan.php">Mi plan</a><a href="<?= $base ?>/evolucion.php">Mi evolución</a><?php endif; ?>
-<a href="<?= BASE ?>/logout.php">Salir</a></nav><?php endif; ?></header><main><h1><?= h($t) ?></h1>
+<?php else: ?><a href="<?= $base ?>/mi_plan.php">Mi plan</a><a href="<?= $base ?>/historial.php">Historial</a><a href="<?= $base ?>/evolucion.php">Mi evolución</a><?php endif; ?>
+<a href="<?= BASE ?>/logout.php">Salir</a></nav><?php endif; ?></header><main><h1><?= h($t) ?></h1><?= flash() ?>
 <?php }
 function plan_cards($data, $editable) {
     $hoy = DIAS[(int)date('N') - 1];
@@ -62,7 +79,7 @@ document.querySelectorAll('.carousel').forEach(function(c){
  document.addEventListener('keydown',function(e){if(/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
   if(e.key==='ArrowLeft')go(a-1);if(e.key==='ArrowRight')go(a+1)});
  var st=c.querySelector('.stage');
- function fit(){st.style.height=(Math.max.apply(null,k.map(function(el){return el.offsetHeight}))+100)+'px'}
+ function fit(){st.style.height=(Math.max.apply(null,k.map(function(el){return el.offsetHeight}))+50)+'px'}
  c.addEventListener('input',fit);window.addEventListener('resize',fit);
  render(true);fit();
 });
