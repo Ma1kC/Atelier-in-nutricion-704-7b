@@ -2,16 +2,30 @@
 $u = require_role('nutricionista');
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') { csrf_check();
-    $alt = (int)$_POST['altura']; $email = trim($_POST['email']);
+    $alt = $_POST['altura'] ?? ''; $email = trim($_POST['email'] ?? ''); $nombre = limpiar_texto($_POST['nombre'] ?? '', 100);
     $dup = $pdo->prepare('SELECT 1 FROM usuarios WHERE email=?'); $dup->execute([$email]);
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $alt < 50 || $alt > 250 || trim($_POST['nombre']) === '') $err = 'Revisá los datos: nombre, email válido y altura entre 50 y 250 cm.';
+    if (!validar_email($email) || !validar_altura($alt) || $nombre === '') $err = 'Revisá los datos: nombre, email válido y altura entre 50 y 250 cm.';
     elseif ($dup->fetch()) $err = 'Ya existe un usuario con ese email.';
-    else { $pdo->beginTransaction();
-        $pdo->prepare('INSERT INTO usuarios(nombre,email,password_hash,rol) VALUES(?,?,?,"paciente")')
-            ->execute([trim($_POST['nombre']), $email, password_hash('demo1234', PASSWORD_DEFAULT)]);
-        $pdo->prepare('INSERT INTO pacientes(usuario_id,nutricionista_id,altura_cm,objetivo) VALUES(?,?,?,?)')
-            ->execute([$pdo->lastInsertId(), $u['id'], $alt, trim($_POST['objetivo'])]);
-        $pdo->commit(); header('Location: dashboard.php'); exit; } }
+    else { $tmp = generar_clave_temporal(); $creado = false;
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare("INSERT INTO usuarios(nombre,email,password_hash,rol,debe_cambiar_clave) VALUES(?,?,?,'paciente',1)")
+                ->execute([$nombre, $email, password_hash($tmp, PASSWORD_DEFAULT)]);
+            $uid = (int)$pdo->lastInsertId();
+            $pdo->prepare('INSERT INTO pacientes(usuario_id,nutricionista_id,altura_cm,objetivo) VALUES(?,?,?,?)')
+                ->execute([$uid, $u['id'], (int)round((float)$alt), limpiar_texto($_POST['objetivo'] ?? '', 200)]);
+            $pdo->commit(); $creado = true;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            @file_put_contents(__DIR__ . '/../storage/errores.log', date('c') . ' ALTA PACIENTE: ' . $e->getMessage() . "\n", FILE_APPEND);
+            $err = ($e instanceof PDOException && ($e->errorInfo[1] ?? 0) == 1062) ? 'Ya existe un usuario con ese email.' : 'No se pudo guardar el paciente. Probá de nuevo.';
+        }
+        if ($creado) {
+            try { [$okm, $det] = enviar_email($email, 'Tu acceso a Atelier In Nutrición', "Hola $nombre,\n\nTu nutricionista creó tu cuenta.\nEmail: $email\nClave temporal: $tmp\n\nAl ingresar por primera vez tenés que cambiarla.\n" . url_base() . "/login.php\n"); }
+            catch (Throwable $e) { $okm = false; $det = ''; }
+            flash('ok', "Paciente creado. Clave inicial: $tmp (deberá cambiarla al ingresar). " . ($okm ? $det : 'No se pudo enviar el email, entregale la clave en persona.'));
+            header('Location: dashboard.php'); exit;
+        } } }
 $s = $pdo->prepare('SELECT p.id,u.nombre,p.altura_cm,p.objetivo,
  (SELECT peso_kg FROM consultas c WHERE c.paciente_id=p.id ORDER BY fecha DESC LIMIT 1) peso,
  (SELECT fecha FROM consultas c WHERE c.paciente_id=p.id ORDER BY fecha DESC LIMIT 1) ultima,
@@ -52,7 +66,7 @@ cabecera('Inicio', 'nutricionista'); ?>
 <label>Email<input name="email" type="email" required value="<?= h($_POST['email'] ?? '') ?>"></label>
 <div class="two"><label>Altura (cm)<input name="altura" type="number" required value="<?= h($_POST['altura'] ?? '') ?>"></label>
 <label>Objetivo<input name="objetivo" value="<?= h($_POST['objetivo'] ?? '') ?>"></label></div>
-<p class="muted">La clave inicial del paciente es demo1234.</p>
+<p class="muted">El paciente ingresa con la clave inicial <b>paciente1234</b> y deberá cambiarla en su primer ingreso.</p>
 <div class="actions"><button>Guardar paciente</button><button type="button" class="btn-ghost" id="cerrar">Cancelar</button></div></form></dialog>
 <script>
 var dg=document.getElementById('nuevo');
