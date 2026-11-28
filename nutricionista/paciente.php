@@ -2,21 +2,32 @@
 $u = require_role('nutricionista');
 $id = (int)($_GET['id'] ?? 0); $p = paciente_de($pdo, $id, $u['id']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') { csrf_check();
-    if (($_POST['accion'] ?? '') === 'ficha') {
-        $pdo->prepare('UPDATE pacientes SET altura_cm=?, objetivo=? WHERE id=?')->execute([(int)$_POST['altura'], trim($_POST['objetivo']), $id]);
-        $pdo->prepare('DELETE FROM alimentos_excluidos WHERE paciente_id=?')->execute([$id]);
-        foreach (array_filter(array_map('trim', explode(',', $_POST['excluidos']))) as $a)
-            $pdo->prepare('INSERT INTO alimentos_excluidos(paciente_id,alimento) VALUES(?,?)')->execute([$id, $a]);
-    } elseif ($_POST['accion'] === 'consulta') {
-        $peso = (float)$_POST['peso'];
-        if ($peso > 20 && $peso < 400) $pdo->prepare('INSERT INTO consultas(paciente_id,fecha,peso_kg,notas) VALUES(?,?,?,?)')
-            ->execute([$id, $_POST['fecha'], $peso, trim($_POST['notas'])]);
+    $accion = $_POST['accion'] ?? ''; $tab = 'ficha';
+    if ($accion === 'ficha') {
+        $excl = array_values(array_unique(array_filter(array_map(fn($a) => limpiar_texto($a, 60), explode(',', $_POST['excluidos'] ?? '')))));
+        if (!validar_altura($_POST['altura'] ?? '')) flash('error', 'La altura debe estar entre 50 y 250 cm.');
+        elseif (count($excl) > 30) flash('error', 'Máximo 30 alimentos excluidos.');
+        else {
+            $pdo->beginTransaction();
+            $pdo->prepare('UPDATE pacientes SET altura_cm=?, objetivo=? WHERE id=?')->execute([(int)$_POST['altura'], limpiar_texto($_POST['objetivo'] ?? '', 200), $id]);
+            $pdo->prepare('DELETE FROM alimentos_excluidos WHERE paciente_id=?')->execute([$id]);
+            foreach ($excl as $a) $pdo->prepare('INSERT INTO alimentos_excluidos(paciente_id,alimento) VALUES(?,?)')->execute([$id, $a]);
+            $pdo->commit(); flash('ok', 'Ficha guardada.');
+        }
+    } elseif ($accion === 'consulta') {
+        $tab = 'consultas'; $peso = str_replace(',', '.', trim($_POST['peso'] ?? '')); $fecha = $_POST['fecha'] ?? '';
+        if (!validar_peso($peso)) flash('error', 'El peso debe ser un número entre 20 y 400 kg.');
+        elseif (!validar_fecha($fecha)) flash('error', 'La fecha no es válida o es futura.');
+        else {
+            $pdo->prepare('INSERT INTO consultas(paciente_id,fecha,peso_kg,notas) VALUES(?,?,?,?)')->execute([$id, $fecha, $peso, limpiar_texto($_POST['notas'] ?? '', 500)]);
+            flash('ok', 'Consulta registrada.');
+        }
     }
-    header("Location: paciente.php?id=$id#" . (($_POST['accion'] ?? '') === 'consulta' ? 'consultas' : 'ficha')); exit; }
+    header("Location: paciente.php?id=$id#$tab"); exit; }
 $ex = $pdo->prepare('SELECT alimento FROM alimentos_excluidos WHERE paciente_id=?'); $ex->execute([$id]);
 $excl = implode(', ', array_column($ex->fetchAll(), 'alimento'));
-$c = $pdo->prepare('SELECT * FROM consultas WHERE paciente_id=? ORDER BY fecha'); $c->execute([$id]); $cons = $c->fetchAll();
-$pl = $pdo->prepare('SELECT id,estado,creado_en FROM planes WHERE paciente_id=? ORDER BY id DESC'); $pl->execute([$id]); $planes = $pl->fetchAll();
+$c = $pdo->prepare('SELECT * FROM consultas WHERE paciente_id=? ORDER BY fecha, id'); $c->execute([$id]); $cons = $c->fetchAll();
+$pl = $pdo->prepare('SELECT id,estado,creado_en,(SELECT estado FROM notificaciones n WHERE n.plan_id=planes.id ORDER BY n.id DESC LIMIT 1) envio FROM planes WHERE paciente_id=? ORDER BY id DESC'); $pl->execute([$id]); $planes = $pl->fetchAll();
 if ($cons) { $p0 = (float)$cons[0]['peso_kg']; $p1 = (float)end($cons)['peso_kg']; $dif = round($p1 - $p0, 1); }
 cabecera($p['nombre'], 'nutricionista'); ?>
 <nav class="tabs" role="tablist"><button type="button" class="tab" data-t="ficha">Ficha clínica</button><button type="button" class="tab" data-t="consultas">Consultas y evolución</button><button type="button" class="tab" data-t="planes">Planes</button><span class="ink"></span></nav>
@@ -35,8 +46,8 @@ cabecera($p['nombre'], 'nutricionista'); ?>
 <div class="stat"><b><?= imc($p1, $p['altura_cm']) ?></b><span>IMC actual</span></div>
 <div class="stat"><b><?= count($cons) ?></b><span>Consultas registradas</span></div></div>
 <?php grafico($cons, $p['altura_cm']); else: ?><p class="muted">Todavía no hay consultas. Registrá la primera abajo.</p><?php endif; ?>
-<table><tr><th>Fecha</th><th>Peso</th><th>IMC</th><th>Notas</th></tr>
-<?php foreach (array_reverse($cons) as $r): ?><tr><td><?= h($r['fecha']) ?></td><td><?= h($r['peso_kg']) ?></td><td><?= imc($r['peso_kg'], $p['altura_cm']) ?></td><td><?= h($r['notas']) ?></td></tr><?php endforeach; ?></table>
+<table><tr><th>Fecha</th><th>Peso</th><th>IMC</th><th>Notas</th><th></th></tr>
+<?php foreach (array_reverse($cons) as $r): ?><tr><td><?= h($r['fecha']) ?></td><td><?= h($r['peso_kg']) ?></td><td><?= imc($r['peso_kg'], $p['altura_cm']) ?></td><td><?= h(mb_strimwidth((string)$r['notas'], 0, 60, '…')) ?></td><td><a class="btn btn-ghost" href="consulta.php?id=<?= (int)$r['id'] ?>">Ver detalle</a></td></tr><?php endforeach; ?></table>
 <form method="post" class="card"><?= csrf_field() ?><input type="hidden" name="accion" value="consulta"><h3>Registrar consulta</h3>
 <label>Fecha<input type="date" name="fecha" value="<?= date('Y-m-d') ?>" required></label>
 <label>Peso (kg)<input name="peso" type="number" step="0.1" required></label><label>Notas<input name="notas"></label><button>Registrar consulta</button></form>
@@ -45,8 +56,9 @@ cabecera($p['nombre'], 'nutricionista'); ?>
 <section class="pane" id="p-planes">
 <?php if (!empty($_GET['error'])): ?><p class="error"><?= h($_GET['error']) ?></p><?php endif; ?>
 <form method="post" action="plan_generar.php"><?= csrf_field() ?><input type="hidden" name="paciente_id" value="<?= $id ?>"><button>Generar borrador con IA</button></form>
-<?php if ($planes): ?><table><tr><th>Plan</th><th>Creado</th><th>Estado</th><th></th></tr>
+<?php if ($planes): ?><table><tr><th>Plan</th><th>Creado</th><th>Estado</th><th>Envío</th><th></th></tr>
 <?php foreach ($planes as $x): ?><tr><td>Plan #<?= (int)$x['id'] ?></td><td><?= h($x['creado_en']) ?></td><td class="est-<?= h($x['estado']) ?>"><?= h(ucfirst($x['estado'])) ?></td>
+<td><?php if ($x['estado'] === 'aprobado'): ?><a href="estado_envio.php?plan=<?= (int)$x['id'] ?>"><?= $x['envio'] === 'enviado' ? 'Enviado' : ($x['envio'] === 'fallido' ? 'Fallido' : 'Sin envío') ?></a><?php else: ?>—<?php endif; ?></td>
 <td><a class="btn" href="plan_editar.php?id=<?= (int)$x['id'] ?>">Abrir</a></td></tr><?php endforeach; ?></table>
 <?php else: ?><p class="muted">Todavía no hay planes para este paciente.</p><?php endif; ?>
 </section>
