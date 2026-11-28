@@ -38,8 +38,8 @@ canvas{background:#fff;border:1px solid var(--line);border-radius:22px;padding:1
 /* Carrusel del plan semanal (cartas en abanico) */
 .plan-layout{display:flex;flex-direction:column-reverse;gap:1rem}
 .review{background:var(--mint);border-color:var(--mint2);margin:0;display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;padding:1rem 1.6rem}.review h3{margin:0}.review p{margin:0;flex:1;min-width:240px}.review button{margin:0}.review .block{display:inline-block;width:auto}.review .btn-ghost{background:#fff}
-.carousel{overflow-x:clip}.stage{position:relative;height:780px;perspective:1800px}
-.day{position:absolute;left:50%;top:40px;width:min(500px,82%);min-height:680px;border-radius:32px;padding:2.4rem 2rem 2.2rem;color:#fff;text-align:center;overflow:hidden;
+.carousel{overflow-x:clip}.stage{position:relative;height:560px;perspective:1800px}
+.day{position:absolute;left:50%;top:20px;width:min(500px,82%);min-height:0;border-radius:28px;padding:1.4rem 1.6rem 1.3rem;color:#fff;text-align:center;overflow:hidden;
   display:flex;flex-direction:column;background:linear-gradient(150deg,var(--c1),var(--c2));cursor:pointer;
   transform:translateX(calc(-50% + var(--x,0)*1%)) scale(var(--s,1)) rotateY(var(--r,0deg));opacity:var(--op,0);z-index:var(--z,0);
   transition:transform .7s var(--ease),opacity .6s,box-shadow .5s,translate .35s var(--ease);box-shadow:0 18px 40px #1f4f4938;
@@ -54,26 +54,26 @@ canvas{background:#fff;border:1px solid var(--line);border-radius:22px;padding:1
 .day::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#ffffff2b 50%,transparent 65%);transform:translateX(-130%);transition:transform 1s var(--ease);pointer-events:none}
 .day.act:hover::after{transform:translateX(130%)}
 .day.today{box-shadow:0 0 0 3px #f1d9a3,0 34px 70px #c79a4b66}
-.mark-n{position:absolute;right:-.5rem;bottom:-3.5rem;font-family:var(--serif);font-weight:700;font-size:22rem;line-height:1;color:#ffffff1c;pointer-events:none;user-select:none}
+.mark-n{position:absolute;right:-.5rem;bottom:-2.6rem;font-family:var(--serif);font-weight:700;font-size:15rem;line-height:1;color:#ffffff1c;pointer-events:none;user-select:none}
 .day header,.day .meals,.day footer{position:relative;z-index:1}
-.day h3{margin:0;color:#fff;font-size:3.6rem;font-weight:600;line-height:1}
-.dash{display:block;width:34px;height:3px;border-radius:3px;background:#ffffffb3;margin:.8rem auto 1.4rem}
-.meals{display:flex;flex-direction:column;gap:.95rem;flex:1}
-.mlabel{display:block;font-size:.85rem;font-weight:500;color:#ffffffcc;margin-bottom:.35rem}
-.meal p,.meal textarea{margin:0;width:100%;min-height:5rem;display:flex;align-items:center;justify-content:center;text-align:center;font-size:1.18rem;line-height:1.35;color:#fff;
-  background:#ffffff26;border:1px solid #ffffff47;border-radius:18px;padding:.8rem 1rem;backdrop-filter:blur(6px);transition:background .25s,transform .25s var(--ease),border-color .25s}
+.day h3{margin:0;color:#fff;font-size:2.6rem;font-weight:600;line-height:1}
+.dash{display:block;width:34px;height:3px;border-radius:3px;background:#ffffffb3;margin:.5rem auto .8rem}
+.meals{display:flex;flex-direction:column;gap:.55rem;flex:1}
+.mlabel{display:block;font-size:.85rem;font-weight:500;color:#ffffffcc;margin-bottom:.2rem}
+.meal p,.meal textarea{margin:0;width:100%;min-height:2.9rem;display:flex;align-items:center;justify-content:center;text-align:center;font-size:1rem;line-height:1.3;color:#fff;
+  background:#ffffff26;border:1px solid #ffffff47;border-radius:14px;padding:.45rem .8rem;backdrop-filter:blur(6px);transition:background .25s,transform .25s var(--ease),border-color .25s}
 .meal textarea{display:block;resize:none;field-sizing:content;font-family:inherit}
 .meal p:hover,.meal textarea:hover{background:#ffffff3d;transform:scale(1.03)}
 .meal textarea:focus{outline:0;background:#ffffff47;border-color:#fff;box-shadow:0 0 0 4px #ffffff30;transform:scale(1.03)}
 .day:not(.act) textarea{pointer-events:none}
-.day footer{margin-top:1.3rem}
-.hoy{display:inline-block;background:#fff;color:#8a5f18;font-weight:700;border-radius:99px;padding:.6rem 2.2rem;box-shadow:0 10px 20px #0003}
+.day footer{margin-top:.8rem}
+.hoy{display:inline-block;background:#fff;color:#8a5f18;font-weight:700;border-radius:99px;padding:.4rem 1.8rem;box-shadow:0 10px 20px #0003}
 .controls{display:flex;align-items:center;justify-content:center;gap:1.4rem;margin:.4rem 0 .6rem}
 .car-btn{width:58px;height:58px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;background:var(--mint);color:var(--g9);border:1px solid var(--mint2)}
 .car-btn svg{width:22px;height:22px;transition:transform .25s var(--ease)}.car-btn.prev:hover svg{transform:translateX(-4px)}.car-btn.next:hover svg{transform:translateX(4px)}
 .car-btn:hover{background:var(--g);color:#fff}
 .dots{display:flex;gap:.55rem}.dots i{width:10px;height:10px;border-radius:99px;background:var(--mint2);transition:all .4s var(--ease);cursor:pointer}.dots i:hover{background:var(--g)}.dots i.on{width:34px;background:var(--g)}
-@media(max-width:620px){h1{font-size:2.1rem}.top{flex-wrap:wrap}.top nav{margin-left:0}.stage{height:720px}.day{width:80%;padding:1.7rem 1.2rem}.day h3{font-size:2.4rem}
+@media(max-width:620px){h1{font-size:2.1rem}.top{flex-wrap:wrap}.top nav{margin-left:0}.stage{height:600px}.day{width:80%;padding:1.2rem 1rem}.day h3{font-size:2.1rem}
  .day[data-o="1"]{--x:92}.day[data-o="-1"]{--x:-92}.day[data-o="2"],.day[data-o="-2"]{--op:0}}
 /* Login (según mockup 7.1) */
 .auth{display:grid;grid-template-columns:1fr 1fr;min-height:100vh}
@@ -151,8 +151,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 .stat span{font-family:Arial,Helvetica,sans-serif}
 
 .day footer{margin-top:1.2rem}
-.kcal{display:block;background:#ffffff26;border:1px solid #ffffff47;border-radius:18px;padding:.75rem 1rem;margin:0 0 .8rem;font-size:.95rem;color:#fff}
-.kcal b{font-family:Arial,Helvetica,sans-serif;font-size:1.6rem}
+.kcal{display:block;background:#ffffff26;border:1px solid #ffffff47;border-radius:14px;padding:.4rem .8rem;margin:0 0 .5rem;font-size:.9rem;color:#fff}
+.kcal b{font-family:Arial,Helvetica,sans-serif;font-size:1.25rem}
 label.kcal{font-weight:500;color:#ffffffcc}label.kcal input{margin:.3rem 0 0;text-align:center;color:#fff;background:#ffffff26;border-color:#ffffff47;font-family:Arial,sans-serif;font-size:1.3rem;font-weight:700}
 label.kcal input:focus{background:#ffffff47;border-color:#fff;box-shadow:0 0 0 4px #ffffff30}
 .day:not(.act) label.kcal input{pointer-events:none}
+.solo{max-width:520px;margin:2.5rem auto;display:block}
