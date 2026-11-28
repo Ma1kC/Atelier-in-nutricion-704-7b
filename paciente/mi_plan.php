@@ -4,9 +4,9 @@ $u = require_role('paciente');
 $s = $pdo->prepare("SELECT p.altura_cm, p.objetivo, uu.nombre, n.nombre nutri,
   (SELECT peso_kg FROM consultas c WHERE c.paciente_id=p.id ORDER BY fecha DESC LIMIT 1) peso, pl.contenido, pl.aprobado_en
   FROM pacientes p JOIN usuarios uu ON uu.id=p.usuario_id JOIN usuarios n ON n.id=p.nutricionista_id
-  LEFT JOIN planes pl ON pl.id=(SELECT MAX(id) FROM planes WHERE paciente_id=p.id AND estado='aprobado')
+  LEFT JOIN planes pl ON pl.paciente_id=p.id AND pl.estado='aprobado' AND pl.id=IF(? > 0, ?, (SELECT MAX(id) FROM planes WHERE paciente_id=p.id AND estado='aprobado'))
   WHERE p.usuario_id=?");
-$s->execute([$u['id']]); $r = $s->fetch();
+$pid = (int)($_GET['id'] ?? 0); $s->execute([$pid, $pid, $u['id']]); $r = $s->fetch();
 cabecera('Mi plan semanal', 'paciente');
 if (!$r || !$r['contenido']) echo '<p class="muted">Todavía no tenés un plan habilitado.</p>'; else {
     $d = json_decode($r['contenido'], true);
