@@ -1,0 +1,9 @@
+# Claves y configuración local: NUNCA al repositorio
+.env
+# Registros generados en ejecución
+storage/*.log
+# Archivos del sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
