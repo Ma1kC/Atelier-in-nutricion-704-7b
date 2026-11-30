@@ -11,10 +11,30 @@ function validar_plan($p) {
     foreach (DIAS as $d) if (isset($p['dias'][$d]['kcal']) && !is_numeric($p['dias'][$d]['kcal'])) return false;
     return true;
 }
+// Compara sin importar mayúsculas ni tildes ("maní" = "mani")
+function normalizar_texto($t) { return strtr(mb_strtolower((string)$t, 'UTF-8'), ['á'=>'a','é'=>'e','í'=>'i','ó'=>'o','ú'=>'u','ü'=>'u','ñ'=>'n']); }
+// Palabras que también cuentan como un alimento excluido (ej.: "mariscos" incluye camarones, langostinos...)
+function derivados_de_excluido($e) {
+    $mapa = ['marisco' => ['camaron', 'langostino', 'mejillon', 'calamar', 'pulpo', 'almeja', 'ostra', 'cangrejo', 'vieira'],
+        'mani' => ['cacahuate', 'cacahuete'], 'lacteo' => ['leche', 'queso', 'yogur', 'yogurt', 'manteca', 'crema', 'ricota', 'dulce de leche'],
+        'gluten' => ['trigo', 'harina de trigo', 'pan ', 'fideos', 'pasta', 'cebada', 'centeno', 'tostada', 'galleta'],
+        'fruto seco' => ['nuez', 'nueces', 'almendra', 'avellana', 'castana', 'pistacho'], 'huevo' => ['omelette', 'tortilla'],
+        'pescado' => ['merluza', 'salmon', 'atun', 'caballa', 'sardina', 'trucha']];
+    $n = normalizar_texto($e); $out = [$n];
+    foreach ($mapa as $clave => $lista) if (strpos($n, $clave) !== false) $out = array_merge($out, $lista);
+    return $out;
+}
+// Devuelve el alimento excluido que aparece en el texto, o null
+function texto_contiene_excluido($texto, $excluidos) {
+    $t = ' ' . normalizar_texto($texto) . ' ';
+    foreach ($excluidos as $e) { if (trim($e) === '') continue;
+        foreach (derivados_de_excluido($e) as $d) if ($d !== '' && strpos($t, $d) !== false) return $e; }
+    return null;
+}
 // Devuelve el primer alimento excluido que aparece en el plan, o null
 function plan_contiene_excluidos($plan, $excluidos) {
     foreach ($plan['dias'] as $dia) foreach (COMIDAS as $c)
-        foreach ($excluidos as $e) if ($e !== '' && stripos($dia[$c] ?? '', $e) !== false) return $e;
+        if (($x = texto_contiene_excluido($dia[$c] ?? '', $excluidos)) !== null) return $x;
     return null;
 }
 function puede_enviar($plan) { return ($plan['estado'] ?? '') === 'aprobado'; }

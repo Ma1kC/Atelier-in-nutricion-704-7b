@@ -9,6 +9,7 @@ try {
     $plan = generar_plan(['objetivo' => $p['objetivo'], 'imc' => $peso ? imc($peso, $p['altura_cm']) : 'n/d',
         'excluidos' => array_column($ex->fetchAll(), 'alimento'), 'lineamientos' => $l->fetchColumn() ?: 'Sin lineamientos']);
     $pdo->prepare("INSERT INTO planes(paciente_id,estado,contenido) VALUES(?,'borrador',?)")->execute([$id, json_encode($plan, JSON_UNESCAPED_UNICODE)]);
+    if (!empty($GLOBALS['ia_reemplazos'])) flash('ok', 'Se reemplazaron ' . $GLOBALS['ia_reemplazos'] . ' comida(s) que incluían alimentos excluidos del paciente. Revisalas antes de aprobar.');
     header('Location: plan_editar.php?id=' . $pdo->lastInsertId());
 } catch (Exception $e) {
     header("Location: paciente.php?id=$id&error=" . urlencode($e->getMessage()) . '#planes');

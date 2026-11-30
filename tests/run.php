@@ -23,6 +23,12 @@ t('IA: respuesta que no es JSON se rechaza', lanza(fn() => parsear_respuesta_ia(
 t('IA: respuesta con JSON válido se acepta', lanza(fn() => parsear_respuesta_ia('```json' . json_encode(plan_demo([])) . '```')) === null);
 t('IA: tolera una frase antes del JSON ("Claro, acá va:")', lanza(fn() => parsear_respuesta_ia("Claro, acá va:\n```json\n" . json_encode(plan_demo([])) . "\n```\nEspero que sirva")) === null);
 t('IA: se detecta un alimento excluido en la respuesta', plan_contiene_excluidos(plan_demo([]), ['pollo']) === 'pollo');
+$_ENV['AI_URL'] = 'http://127.0.0.1:9'; $_ENV['AI_TIMEOUT'] = '3'; // sin API: se usa el reemplazo local
+$base = plan_demo([]); $base['dias']['Lunes']['almuerzo'] = 'Pollo grillado (150 g) con maní y arroz'; $base['dias']['Martes']['cena'] = 'Paella de mariscos (200 g)';
+$rep = reemplazar_comidas_excluidas($base, ['maní', 'mariscos']);
+t('IA: las comidas con alimentos excluidos se reemplazan (incluye derivados y tildes)', plan_contiene_excluidos($rep, ['maní', 'mariscos']) === null && $GLOBALS['ia_reemplazos'] === 2);
+t('IA: el reemplazo solo toca las comidas afectadas', $rep['dias']['Miércoles'] === $base['dias']['Miércoles'] && $rep['dias']['Lunes']['desayuno'] === $base['dias']['Lunes']['desayuno']);
+unset($_ENV['AI_URL'], $_ENV['AI_TIMEOUT']);
 t('Email con destino inválido falla', enviar_email('no-es-email', 'x', 'y')[0] === false);
 t('Email sin SMTP configurado falla con aviso claro (no finge enviar)', mail_modo() === 'smtp' || enviar_email('prueba@ejemplo.com', 'Asunto', 'Cuerpo')[0] === false);
 
