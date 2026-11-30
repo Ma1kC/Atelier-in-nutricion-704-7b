@@ -5,13 +5,15 @@ function ia_log($m) { @file_put_contents(__DIR__ . '/../storage/errores.log', da
 // Compatible con Anthropic y con cualquier API tipo OpenAI (Groq, OpenRouter, Gemini). Se elige por AI_URL.
 function ia_es_anthropic() { return strpos(env('AI_URL', ''), 'anthropic.com') !== false; }
 function ia_llamar($prompt, $max = 2000) {
-    $url = env('AI_URL', 'https://api.groq.com/openai/v1/chat/completions'); $modelo = env('AI_MODEL', 'llama-3.3-70b-versatile');
+    $url = env('AI_URL', 'https://api.groq.com/openai/v1/chat/completions'); $modelo = env('AI_MODEL', 'openai/gpt-oss-120b');
     if (ia_es_anthropic()) {
         $hdr = ['content-type: application/json', 'x-api-key: ' . env('AI_API_KEY'), 'anthropic-version: 2023-06-01'];
         $body = ['model' => $modelo, 'max_tokens' => $max, 'messages' => [['role' => 'user', 'content' => $prompt]]];
     } else {
         $hdr = ['content-type: application/json', 'Authorization: Bearer ' . env('AI_API_KEY')];
         $body = ['model' => $modelo, 'max_tokens' => $max, 'temperature' => 0.4, 'messages' => [['role' => 'user', 'content' => $prompt]]];
+        // Los modelos gpt-oss razonan antes de responder: se limita el razonamiento y se deja espacio para el JSON del plan
+        if (strpos($modelo, 'openai/gpt-oss') === 0) { $body['reasoning_effort'] = 'low'; $body['max_tokens'] = max($max, 4000); }
     }
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => (int)env('AI_TIMEOUT', 40),
@@ -20,6 +22,7 @@ function ia_llamar($prompt, $max = 2000) {
     if ($r === false) { ia_log("IA sin conexión: $err"); throw new Exception('No se pudo conectar con la IA (sin respuesta). Revisá la conexión e intentá de nuevo.'); }
     if ($code === 401 || $code === 403) { ia_log("IA HTTP $code"); throw new Exception('La clave de la IA es inválida o no tiene permisos. Revisá AI_API_KEY en el archivo .env.'); }
     if ($code === 429) throw new Exception('La IA alcanzó su límite de uso. Esperá un momento e intentá de nuevo.');
+    if ($code === 404) { ia_log("IA HTTP 404: " . substr($r, 0, 300)); throw new Exception('La IA respondió con un error (código 404): el modelo no existe o fue retirado. Revisá AI_MODEL y AI_URL en el archivo .env.'); }
     if ($code !== 200) { ia_log("IA HTTP $code: " . substr($r, 0, 300)); throw new Exception("La IA respondió con un error (código $code)."); }
     $j = json_decode($r, true);
     return ia_es_anthropic() ? ($j['content'][0]['text'] ?? '') : ($j['choices'][0]['message']['content'] ?? '');
@@ -46,7 +49,7 @@ function generar_plan($ctx) {
 }
 function ia_probar() {
     if (!env('AI_API_KEY')) return [false, 'Falta AI_API_KEY en el archivo .env.'];
-    try { ia_llamar('Respondé solo con la palabra OK.', 10); return [true, 'Conexión con la IA correcta (modelo ' . env('AI_MODEL', 'llama-3.3-70b-versatile') . ').']; }
+    try { ia_llamar('Respondé solo con la palabra OK.', 10); return [true, 'Conexión con la IA correcta (modelo ' . env('AI_MODEL', 'openai/gpt-oss-120b') . ').']; }
     catch (Exception $e) { return [false, $e->getMessage()]; }
 }
 function plan_demo($excl) {
