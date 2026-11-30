@@ -1,7 +1,7 @@
 CREATE DATABASE IF NOT EXISTS atelier_nutricion CHARACTER SET utf8mb4;
 USE atelier_nutricion;
 CREATE TABLE IF NOT EXISTS usuarios(id INT AUTO_INCREMENT PRIMARY KEY, nombre VARCHAR(100) NOT NULL, email VARCHAR(120) NOT NULL UNIQUE, password_hash VARCHAR(255) NOT NULL, rol ENUM('nutricionista','paciente') NOT NULL, debe_cambiar_clave TINYINT(1) NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS pacientes(id INT AUTO_INCREMENT PRIMARY KEY, usuario_id INT NOT NULL UNIQUE, nutricionista_id INT NOT NULL, altura_cm INT NOT NULL, objetivo VARCHAR(200), FOREIGN KEY(usuario_id) REFERENCES usuarios(id), FOREIGN KEY(nutricionista_id) REFERENCES usuarios(id));
+CREATE TABLE IF NOT EXISTS pacientes(id INT AUTO_INCREMENT PRIMARY KEY, usuario_id INT NOT NULL UNIQUE, nutricionista_id INT NOT NULL, altura_cm INT NOT NULL, objetivo VARCHAR(200), lineamientos TEXT, FOREIGN KEY(usuario_id) REFERENCES usuarios(id), FOREIGN KEY(nutricionista_id) REFERENCES usuarios(id));
 CREATE TABLE IF NOT EXISTS alimentos_excluidos(id INT AUTO_INCREMENT PRIMARY KEY, paciente_id INT NOT NULL, alimento VARCHAR(80) NOT NULL, FOREIGN KEY(paciente_id) REFERENCES pacientes(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS consultas(id INT AUTO_INCREMENT PRIMARY KEY, paciente_id INT NOT NULL, fecha DATE NOT NULL, peso_kg DECIMAL(5,2) NOT NULL, notas TEXT, FOREIGN KEY(paciente_id) REFERENCES pacientes(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS lineamientos(id INT AUTO_INCREMENT PRIMARY KEY, nutricionista_id INT NOT NULL UNIQUE, texto TEXT NOT NULL);

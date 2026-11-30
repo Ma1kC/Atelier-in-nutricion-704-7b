@@ -34,5 +34,6 @@ cabecera("Plan #{$plan['id']} · {$p['nombre']}", 'nutricionista'); ?>
 <button class="block btn-ghost" name="accion" value="guardar">Guardar borrador</button>
 <button class="block btn-ghost" formaction="plan_generar.php" name="paciente_id" value="<?= (int)$p['id'] ?>" onclick="return confirm('Se creará un nuevo borrador. ¿Continuar?')">Regenerar</button>
 <?php else: ?><a class="btn btn-ghost block" href="estado_envio.php?plan=<?= (int)$plan['id'] ?>">Ver estado de envío</a><p class="muted">Este plan ya fue aprobado el <?= h($plan['aprobado_en'] ?? '') ?> y no se puede editar. Para cambiarlo, generá un nuevo borrador desde la ficha.</p><?php endif; ?>
+<button class="block btn-danger" formaction="plan_eliminar.php" name="plan_id" value="<?= (int)$plan['id'] ?>" onclick="return confirm('<?= $ed ? 'Se eliminará este borrador.' : 'Este plan ya fue aprobado y enviado al paciente. Se eliminará definitivamente.' ?> ¿Continuar?')">Eliminar plan</button>
 </aside></div></form>
 <?php pie();

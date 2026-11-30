@@ -12,13 +12,20 @@ $pdo = new PDO('mysql:host=' . env('DB_HOST', 'localhost') . ';dbname=' . env('D
 // Autorreparación del esquema: si la base se creó con una versión vieja de schema.sql, agrega lo que falta
 // (columna debe_cambiar_clave y tabla tokens_recuperacion). Corre una sola vez por sesión.
 function asegurar_esquema($pdo) {
-    if (!empty($_SESSION['esquema_ok'])) return;
+    if (!empty($_SESSION['esquema_v2'])) return;
     try {
         $q = $pdo->prepare("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='usuarios' AND COLUMN_NAME='debe_cambiar_clave'");
         $q->execute();
         if (!(int)$q->fetchColumn()) $pdo->exec('ALTER TABLE usuarios ADD COLUMN debe_cambiar_clave TINYINT(1) NOT NULL DEFAULT 0');
         $pdo->exec('CREATE TABLE IF NOT EXISTS tokens_recuperacion(id INT AUTO_INCREMENT PRIMARY KEY, usuario_id INT NOT NULL, token_hash CHAR(64) NOT NULL, expira_en DATETIME NOT NULL, usado TINYINT(1) NOT NULL DEFAULT 0, INDEX(token_hash), FOREIGN KEY(usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE)');
-        $_SESSION['esquema_ok'] = true;
+        // Lineamientos de la IA por paciente (antes eran uno solo para todos): se copian los existentes una única vez
+        $q = $pdo->prepare("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='pacientes' AND COLUMN_NAME='lineamientos'");
+        $q->execute();
+        if (!(int)$q->fetchColumn()) {
+            $pdo->exec('ALTER TABLE pacientes ADD COLUMN lineamientos TEXT NULL');
+            $pdo->exec('UPDATE pacientes p JOIN lineamientos l ON l.nutricionista_id=p.nutricionista_id SET p.lineamientos=l.texto');
+        }
+        $_SESSION['esquema_v2'] = true;
     } catch (Throwable $e) {
         @file_put_contents(__DIR__ . '/../storage/errores.log', date('c') . ' ESQUEMA: ' . $e->getMessage() . "\n", FILE_APPEND);
     }

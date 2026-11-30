@@ -7,12 +7,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') { csrf_check();
         $excl = array_values(array_unique(array_filter(array_map(fn($a) => limpiar_texto($a, 60), explode(',', $_POST['excluidos'] ?? '')))));
         if (!validar_altura($_POST['altura'] ?? '')) flash('error', 'La altura debe estar entre 50 y 250 cm.');
         elseif (count($excl) > 30) flash('error', 'Máximo 30 alimentos excluidos.');
+        elseif (mb_strlen(trim($_POST['lineamientos'] ?? '')) > 2000) flash('error', 'Los lineamientos no pueden superar los 2000 caracteres.');
         else {
             $pdo->beginTransaction();
-            $pdo->prepare('UPDATE pacientes SET altura_cm=?, objetivo=? WHERE id=?')->execute([(int)$_POST['altura'], limpiar_texto($_POST['objetivo'] ?? '', 200), $id]);
+            $pdo->prepare('UPDATE pacientes SET altura_cm=?, objetivo=?, lineamientos=? WHERE id=?')->execute([(int)$_POST['altura'], limpiar_texto($_POST['objetivo'] ?? '', 200), trim(strip_tags($_POST['lineamientos'] ?? '')), $id]);
             $pdo->prepare('DELETE FROM alimentos_excluidos WHERE paciente_id=?')->execute([$id]);
             foreach ($excl as $a) $pdo->prepare('INSERT INTO alimentos_excluidos(paciente_id,alimento) VALUES(?,?)')->execute([$id, $a]);
             $pdo->commit(); flash('ok', 'Ficha guardada.');
+        }
+    } elseif ($accion === 'eliminar') {
+        try {
+            if (eliminar_paciente($pdo, $id, $u['id'])) { flash('ok', 'Paciente eliminado.'); header('Location: dashboard.php'); exit; }
+        } catch (Throwable $e) {
+            @file_put_contents(__DIR__ . '/../storage/errores.log', date('c') . ' ELIMINAR PACIENTE: ' . $e->getMessage() . "\n", FILE_APPEND);
+            flash('error', 'No se pudo eliminar al paciente. Probá de nuevo.');
         }
     } elseif ($accion === 'consulta') {
         $tab = 'consultas'; $peso = str_replace(',', '.', trim($_POST['peso'] ?? '')); $fecha = $_POST['fecha'] ?? '';
@@ -36,7 +44,11 @@ cabecera($p['nombre'], 'nutricionista'); ?>
 <form method="post" class="card"><?= csrf_field() ?><input type="hidden" name="accion" value="ficha">
 <label>Altura (cm)<input name="altura" type="number" value="<?= (int)$p['altura_cm'] ?>"></label>
 <label>Objetivo<input name="objetivo" value="<?= h($p['objetivo']) ?>"></label>
-<label>Alimentos excluidos (separados por coma)<input name="excluidos" value="<?= h($excl) ?>"></label><button>Guardar ficha</button></form>
+<label>Alimentos excluidos (separados por coma)<input name="excluidos" value="<?= h($excl) ?>"></label>
+<label>Lineamientos de la IA para este paciente<textarea name="lineamientos" rows="4" maxlength="2000" placeholder="Ej.: priorizar proteínas magras, 5 comidas diarias, evitar ultraprocesados"><?= h($p['lineamientos'] ?? '') ?></textarea></label>
+<button>Guardar ficha</button></form>
+<form method="post" class="card" onsubmit="return confirm('¿Eliminar a este paciente con todas sus consultas y planes? Esta acción no se puede deshacer.')"><?= csrf_field() ?><input type="hidden" name="accion" value="eliminar">
+<h3>Eliminar paciente</h3><p class="muted">Se borran su cuenta, su ficha, sus consultas y sus planes. No se puede deshacer.</p><button class="btn-danger">Eliminar paciente</button></form>
 </section>
 
 <section class="pane" id="p-consultas">

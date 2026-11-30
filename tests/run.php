@@ -76,6 +76,17 @@ else {
     t('Recuperación: el token es de un solo uso', usuario_por_token($pdo, $tk) === null);
     $tk2 = crear_token_recuperacion($pdo, $up); $pdo->exec("UPDATE tokens_recuperacion SET expira_en = DATE_SUB(NOW(), INTERVAL 1 MINUTE)");
     t('Recuperación: un token vencido se rechaza', usuario_por_token($pdo, $tk2) === null);
+    // Eliminar paciente y planes (solo el nutricionista dueño)
+    $ins->execute(['Pac Dos', 'p2@t.com', $hash, 'paciente']); $up2 = (int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO pacientes(usuario_id,nutricionista_id,altura_cm,objetivo) VALUES(?,?,170,"x")')->execute([$up2, $n1]); $pid2 = (int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO consultas(paciente_id,fecha,peso_kg) VALUES(?, '2026-01-01', 70)")->execute([$pid2]);
+    $pdo->prepare("INSERT INTO planes(paciente_id,estado,contenido) VALUES(?, 'borrador', ?)")->execute([$pid2, json_encode(plan_demo([]))]); $plX = (int)$pdo->lastInsertId();
+    t('Eliminar plan: otro nutricionista NO puede eliminarlo', eliminar_plan($pdo, $plX, $n2) === false && (int)$pdo->query("SELECT COUNT(*) FROM planes WHERE id=$plX")->fetchColumn() === 1);
+    t('Eliminar plan: el nutricionista dueño lo elimina', eliminar_plan($pdo, $plX, $n1) === true && (int)$pdo->query("SELECT COUNT(*) FROM planes WHERE id=$plX")->fetchColumn() === 0);
+    t('Eliminar paciente: otro nutricionista NO puede eliminarlo', eliminar_paciente($pdo, $pid2, $n2) === false && (int)$pdo->query("SELECT COUNT(*) FROM pacientes WHERE id=$pid2")->fetchColumn() === 1);
+    t('Eliminar paciente: el dueño borra cuenta, ficha y consultas', eliminar_paciente($pdo, $pid2, $n1) === true
+        && (int)$pdo->query("SELECT COUNT(*) FROM usuarios WHERE id=$up2")->fetchColumn() === 0
+        && (int)$pdo->query("SELECT COUNT(*) FROM consultas WHERE paciente_id=$pid2")->fetchColumn() === 0);
     $pdo->exec("DROP DATABASE $db");
 }
 echo "\n$n pruebas, $f fallas" . ($omitidas ? ' (pruebas con base de datos OMITIDAS)' : '') . "\n"; exit($f ? 1 : 0);

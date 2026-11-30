@@ -157,3 +157,6 @@ label.kcal{font-weight:500;color:#ffffffcc}label.kcal input{margin:.3rem 0 0;tex
 label.kcal input:focus{background:#ffffff47;border-color:#fff;box-shadow:0 0 0 4px #ffffff30}
 .day:not(.act) label.kcal input{pointer-events:none}
 .solo{max-width:520px;margin:2.5rem auto;display:block}
+/* Botón de eliminar: usa el rojo suave que ya tienen los mensajes de error */
+.btn-danger{background:#fff;color:#8c1d24;box-shadow:inset 0 0 0 1px #e3a9ae}
+.btn-danger:hover{background:#fde7e9;color:#8c1d24;box-shadow:inset 0 0 0 1px #c4313b,0 10px 22px #c4313b26}
