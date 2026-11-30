@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <title>Ingresar · Atelier In</title><?= fuentes() ?><link rel="stylesheet" href="<?= BASE ?>/assets/css/style.css"></head><body>
 <div class="auth">
 <section class="hero"><div class="brand">Atelier In</div>
-<div><h1>Nutrición con tu metodología, en minutos.</h1><p>Planes semanales personalizados, revisados por vos y enviados a cada paciente.</p></div>
+<div><h1>Gestión nutricional, simple y a tu medida.</h1><p>Planes semanales personalizados, revisados por vos y enviados a cada paciente.</p></div>
 </section>
 <section class="panel"><div class="card login"><?= flash() ?>
 <form method="post"><?= csrf_field() ?><h2>Ingresar</h2><p class="muted">Usá tu email y contraseña.</p>
